@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商家经营诊断与广告投放优化平台</title>
+<link rel="stylesheet" href="/assets/app.css?v=20261219c">
+</head>
+<body>
+<div class="shell">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">DG</div>
+      <div>
+        <div class="brand-title">经营诊断平台</div>
+        <div class="brand-sub">Diagnosis &amp; Ads · Multi-Agent</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="console"><span>01</span>诊断控制台</button>
+      <button class="nav-item" data-view="report"><span>02</span>诊断报告</button>
+      <button class="nav-item" data-view="creative"><span>03</span>素材中心</button>
+      <button class="nav-item" data-view="ads"><span>04</span>投放与审批</button>
+      <button class="nav-item" data-view="audit"><span>05</span>审计与评测</button>
+      <button class="nav-item" data-view="arch"><span>06</span>架构与口径</button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="tiny" id="env-line">正在连接服务…</div>
+      <div class="tiny muted" id="llm-line"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <label class="field">
+          <span>店铺</span>
+          <select id="shop-select"></select>
+        </label>
+        <label class="field">
+          <span>身份</span>
+          <select id="role-select">
+            <option value="operator">投手端（服务商）</option>
+            <option value="merchant">商家端</option>
+          </select>
+        </label>
+        <button class="btn ghost" id="btn-refresh">刷新数据</button>
+      </div>
+      <div class="topbar-right">
+        <div class="pill" id="shop-meta">—</div>
+        <div class="pill" id="thread-meta">未开始</div>
+      </div>
+    </header>
+
+    <!-- ============ 01 控制台 ============ -->
+    <section class="view active" id="view-console">
+      <div class="view-head">
+        <div>
+          <h1>诊断控制台</h1>
+          <p class="sub">25 个节点、3 个 Agent、一条闭环：诊断 → 决策 → 审批 → 执行 → 回读 → 再诊断</p>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="btn-run">开始诊断</button>
+          <button class="btn" id="btn-stop" disabled>中断</button>
+        </div>
+      </div>
+
+      <div class="kpi-row" id="kpi-row"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>近 21 日经营走势</h2>
+          <span class="hint" id="trend-hint">接口数据 · 只读</span>
+        </div>
+        <div id="trend-chart"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>降级开关</h2>
+            <span class="hint">模拟真实故障，验证「保留结论可用」</span>
+          </div>
+          <div class="switch-list" id="degradation-list">
+            <label class="switch"><input type="checkbox" data-flag="http_rate_limit"><i></i>
+              <div><b>接口限流</b><span>转批量异步拉取，结论标注数据延迟</span></div></label>
+            <label class="switch"><input type="checkbox" data-flag="vector_timeout"><i></i>
+              <div><b>向量检索超时</b><span>Milvus 超时后降关键词检索</span></div></label>
+            <label class="switch"><input type="checkbox" data-flag="llm_unavailable"><i></i>
+              <div><b>模型不可用</b><span>切模板化结论，报告标注「规则结论」</span></div></label>
+            <label class="switch"><input type="checkbox" data-flag="track_missing"><i></i>
+              <div><b>单轨数据缺失</b><span>只降漏斗轨，另两轨照常出结论</span></div></label>
+          </div>
+          <div class="degradation-live" id="degradation-live"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>运行信息</h2>
+            <span class="hint">shop_id + thread_id 双维度隔离</span>
+          </div>
+          <div class="meta-grid" id="run-meta">
+            <div><span>会话</span><b>—</b></div>
+            <div><span>轮次</span><b>—</b></div>
+            <div><span>节点</span><b>0 / 25</b></div>
+            <div><span>耗时</span><b>—</b></div>
+          </div>
+          <div class="progress"><div class="progress-bar" id="run-progress"></div></div>
+          <div class="event-log" id="event-log">
+            <div class="log-line muted">等待开始。点击「开始诊断」会真实跑完 25 个节点。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel pipeline-panel">
+        <div class="panel-head">
+          <h2>节点执行流</h2>
+          <span class="hint">黄底节点涉及花钱，一律人工确认 · 三轨与素材为并行执行</span>
+        </div>
+        <div class="pipeline" id="pipeline"></div>
+      </div>
+
+      <div class="panel" id="approval-banner" hidden>
+        <div class="approval-callout">
+          <div>
+            <b>审批拦截：预算与出价需要人工确认</b>
+            <p id="approval-summary">—</p>
+          </div>
+          <button class="btn amber" id="btn-open-approval">去审批</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 02 报告 ============ -->
+    <section class="view" id="view-report">
+      <div class="view-head">
+        <div><h1>诊断报告</h1><p class="sub">口径可对账、结论可复算，每个数字都能追到指标与时间窗</p></div>
+        <div class="actions"><button class="btn" id="btn-export">导出 JSON</button></div>
+      </div>
+      <div id="report-body"><div class="empty">还没有运行记录，先在控制台点「开始诊断」。</div></div>
+    </section>
+
+    <!-- ============ 03 素材 ============ -->
+    <section class="view" id="view-creative">
+      <div class="view-head">
+        <div><h1>素材中心</h1><p class="sub">与诊断并行产出，失败或不合规只标「本次无素材建议」，不阻塞投放</p></div>
+      </div>
+      <div id="creative-body"><div class="empty">还没有素材产出。</div></div>
+    </section>
+
+    <!-- ============ 04 投放 ============ -->
+    <section class="view" id="view-ads">
+      <div class="view-head">
+        <div><h1>投放与审批</h1><p class="sub">账户体检 → 问题定位 → 调整方案 → 预算审批 → 执行回读</p></div>
+        <div class="actions"><button class="btn amber" id="btn-open-approval-2" hidden>待审批</button></div>
+      </div>
+      <div id="ads-body"><div class="empty">还没有投放建议。</div></div>
+    </section>
+
+    <!-- ============ 05 审计 ============ -->
+    <section class="view" id="view-audit">
+      <div class="view-head">
+        <div><h1>审计与评测</h1><p class="sub">模型调用点、工具耗时、规则复算、离线回测、检查点，全部可查</p></div>
+      </div>
+      <div id="audit-body"><div class="empty">运行一次诊断后可见。</div></div>
+    </section>
+
+    <!-- ============ 06 架构 ============ -->
+    <section class="view" id="view-arch">
+      <div class="view-head">
+        <div><h1>架构与口径</h1><p class="sub">六层架构、25 节点分工、6 类规则约束、三级降级、数据字典</p></div>
+      </div>
+      <div id="arch-body"><div class="empty">加载中…</div></div>
+    </section>
+
+  </main>
+</div>
+
+<div class="modal-mask" id="approval-modal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3>预算与出价审批</h3>
+      <button class="icon-btn" id="btn-close-approval">✕</button>
+    </div>
+    <div class="modal-body" id="approval-body"></div>
+    <div class="modal-foot">
+      <label class="scope">授权阈值
+        <input type="number" id="approval-scope" value="20" min="1" max="100"> %
+        <span class="tiny muted">第二轮在阈值内可自动执行</span>
+      </label>
+      <div class="modal-actions">
+        <input type="text" id="approval-reason" placeholder="驳回原因（驳回必填）">
+        <button class="btn" id="btn-reject">驳回</button>
+        <button class="btn primary" id="btn-approve">确认执行</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="/assets/charts.js?v=20261219e"></script>
+<script src="/assets/app.js?v=20261219e"></script>
+</body>
+</html>
